@@ -119,6 +119,22 @@ class AccountMove(models.Model):
         ):
             raise ValidationError("Select client not found to invoice")
 
+        # Un campo Char vacío en Odoo vale False; si se envía así, CUCU imprime
+        # "false" como razón social en la factura. Se exige antes de emitir.
+        reason_social = (partner.reason_social or "").strip()
+        if not reason_social:
+            raise ValidationError(
+                "El cliente '%s' no tiene Razón Social configurada. "
+                "Complete el campo Razón Social del contacto antes de emitir la factura."
+                % partner.display_name
+            )
+        nro_document = (partner.nit_client or "").strip()
+        if not nro_document:
+            raise ValidationError(
+                "El cliente '%s' no tiene NIT/CI configurado."
+                % partner.display_name
+            )
+
         number_card = None
         #if self._get_payment_method("TARJETA"):
         #    number_card = self.number_card
@@ -128,11 +144,11 @@ class AccountMove(models.Model):
         client_data = {
             "userPos": self.invoice_user_id.partner_id.name,
             "numberCard": number_card,
-            "clientNroDocument": partner.nit_client,
-            "clientCode": partner.nit_client,
-            "clientReasonSocial": partner.reason_social,
+            "clientNroDocument": nro_document,
+            "clientCode": nro_document,
+            "clientReasonSocial": reason_social,
             "clientDocumentType": partner.doc_id.code_type,
-            "clientEmail": partner.cucu_email,
+            "clientEmail": partner.cucu_email or None,
             "clientCity": pos_id.branch_id.municipality,
             "posId": pos_id.pos_id,
             "branchId": pos_id.branch_id.branch_id,
